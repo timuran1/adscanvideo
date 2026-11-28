@@ -1883,6 +1883,25 @@ async function api(path, options = {}) {
     return data;
   } finally { clearTimeout(timer); }
 }
+// Free, monthly and paid analyses left, or null while that is unknown.
+function allowanceTotal() {
+  return usageState === 'ready' ? (freeCount || 0) + (monthlyRemaining || 0) + (paidCredits || 0) : null;
+}
+let shrunkCopy = null;
+// After a dropped upload: true only if the server answers and the allowance is unchanged,
+// which means no analysis was started and sending the file again cannot double-spend.
+async function uploadNeverArrived(before) {
+  if (before === null) return false;
+  message('The connection dropped. Trying the upload again…');
+  for (const wait of [3000, 6000]) {
+    await new Promise(resolve => setTimeout(resolve, wait));
+    try {
+      const data = await api('/usage');
+      return (data.free_remaining || 0) + (data.monthly_remaining || 0) + (data.paid_credits || 0) === before;
+    } catch {}
+  }
+  return false;
+}
 async function refreshUsage() {
   try {
     const data = await api('/usage');
@@ -2252,18 +2271,34 @@ async function tryFree() {
     message('Describe the visual action you want to find.', 'error');
     document.getElementById('moment-visual').focus(); return;
   }
+  // Nothing left to spend: say so now, before the visitor waits for a shrink and an upload
+  // that the server would turn away. The server still makes the real decision.
+  if (allowanceTotal() === 0) {
+    busy = true; updateUI();
+    await refreshUsage(); // AI Credits may have been bought in another tab
+    busy = false; updateUI();
+    if (allowanceTotal() === 0) {
+      track('quota_blocked', { analysis_mode: mode, input_method: 'upload', blocked_at: 'before_upload' });
+      message(freePolicy === 'sample' ? 'The free sample report has already been used. Buy an AI Credit to analyze another video.' : 'Your free analysis for today is used. Buy an AI Credit to analyze another video, or return after the daily reset.', 'error');
+      showCredits();
+      return;
+    }
+  }
   reportFile = isUpload ? file : null;
   clearVerificationFile();
   busy = true; updateUI(); message(''); document.getElementById('result').style.display = 'none';
   // A file over the limit is shrunk on this device first. The original stays untouched
   // and is still what the timestamp player uses.
   let uploadFile = file;
-  if (tooLarge) {
+  if (tooLarge && shrunkCopy && shrunkCopy.original === file) {
+    uploadFile = shrunkCopy.result; // same file as last time: reuse the smaller copy
+  } else if (tooLarge) {
     const original = sizeBucket(file), began = Date.now();
     track('video_shrink_started', { size_bucket: original });
     showShrinkProgress(0, file.size);
     try {
       uploadFile = await adscanShrink.run(file, value => showShrinkProgress(value, file.size));
+      shrunkCopy = { original: file, result: uploadFile };
       track('video_shrink_completed', { size_bucket: original, result_bucket: sizeBucket(uploadFile), duration_bucket: Math.round((Date.now() - began) / 1000) < 60 ? 'under-1min' : Math.round((Date.now() - began) / 60000) < 5 ? '1-5min' : 'over-5min' });
     } catch (error) {
       track('video_shrink_failed', { size_bucket: original, failure_type: error.code || 'unknown' });
@@ -2274,8 +2309,18 @@ async function tryFree() {
   }
   showProgress(isUpload ? 'uploading' : 'submitting');
   try {
-    const body = new FormData(); body.append('file', uploadFile); body.append('question', q()); body.append('mode', mode);
-    const data = await api('/analyze-upload', { method: 'POST', body });
+    const send = () => { const body = new FormData(); body.append('file', uploadFile); body.append('question', q()); body.append('mode', mode); return api('/analyze-upload', { method: 'POST', body }); };
+    const allowanceBefore = allowanceTotal();
+    let data;
+    try { data = await send(); }
+    catch (error) {
+      // A dropped connection gets one automatic second try, but only once the server
+      // confirms that the first attempt did not start an analysis.
+      if (requestFailureType(error) !== 'connection' || !(await uploadNeverArrived(allowanceBefore))) throw error;
+      track('analysis_upload_retried', { analysis_mode: mode, input_method: 'upload', size_bucket: sizeBucket(file) });
+      data = await send();
+      message('');
+    }
     if (!data.job_id) throw new Error('The server did not start an analysis. Please try again.');
     jobId = data.job_id;
     storage.set('adsv_active_job', jobId);
