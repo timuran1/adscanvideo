@@ -2301,7 +2301,7 @@ async function tryFree() {
       shrunkCopy = { original: file, result: uploadFile };
       track('video_shrink_completed', { size_bucket: original, result_bucket: sizeBucket(uploadFile), duration_bucket: Math.round((Date.now() - began) / 1000) < 60 ? 'under-1min' : Math.round((Date.now() - began) / 60000) < 5 ? '1-5min' : 'over-5min' });
     } catch (error) {
-      track('video_shrink_failed', { size_bucket: original, failure_type: error.code || 'unknown' });
+      track('video_shrink_failed', { size_bucket: original, failure_type: error.detail || error.code || 'unknown' });
       busy = false; document.getElementById('progress').style.display = 'none'; updateUI();
       message(error.code === 'too_long' ? 'This video is too long to shrink under 100 MB at a usable quality. Trim it or split it into parts, then try again.' : 'We could not shrink this video in your browser. ' + tooLargeMessage, 'error');
       return;
@@ -2583,7 +2583,7 @@ ${reportWatermarked ? '<p style="margin-top:32px;padding-top:12px;border-top:1px
 }
 </script>
 <!-- Bump the version whenever studio.js changes, so a cached copy never meets a newer page. -->
-<script src="/shrink.js?v=20261126a" defer></script>
+<script src="/shrink.js?v=20261129a" defer></script>
 <script src="/studio.js?v=20261127a" defer></script>
 </body>
 </html>
