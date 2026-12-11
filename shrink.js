@@ -18,7 +18,7 @@
   function plan(seconds) {
     const total = TARGET_BYTES * 8 / seconds * 0.95; // 5% for container overhead
     const audio = total < 400e3 ? 48e3 : total < 1e6 ? 64e3 : 96e3;
-    const video = Math.min(3e6, total - audio);
+    const video = Math.floor(Math.min(3e6, total - audio)); // encoders only accept whole numbers
     return { audio, video, mono: total < 400e3, shortSide: video >= 1.6e6 ? 720 : video >= 600e3 ? 480 : 360, fps: video >= 500e3 ? 30 : 15 };
   }
   // code picks the message the visitor sees; detail adds the browser's own error text
