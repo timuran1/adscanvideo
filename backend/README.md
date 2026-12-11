@@ -126,6 +126,12 @@ $3.99. The checkout session ID is unique in the credits ledger, so webhook
 replay cannot grant duplicate credits. Monthly checkout remains behind a
 separate disabled flag until its launch gate below is complete.
 
+One credit opens a pack of 10 analyses (`ADSCAN_ANALYSES_PER_CREDIT`, default 10;
+set it to 1 to go back to one analysis per credit). Paid analyses and paid export
+unlocks come out of the open pack, and a failed analysis goes back into it. The
+AI studio only spends whole, unopened credits. `/api/usage` reports whole credits
+as `paid_credits` and the analyses they cover as `paid_analyses`.
+
 ## Monthly subscription launch gate
 
 The recurring implementation is staged but remains disabled in production until

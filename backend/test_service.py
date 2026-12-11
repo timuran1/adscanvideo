@@ -281,7 +281,8 @@ class ServiceTests(unittest.TestCase):
             paid=self.post(); self.assertEqual(paid.status_code,202); self.finish(paid)
             export=self.client.get('/api/billing/export/'+paid.json['job_id'],headers=HEADERS).json
             self.assertTrue(export['unlocked']); self.assertFalse(export['watermarked'])
-            self.assertEqual(self.post().status_code,402)
+            usage=self.client.get('/api/usage',headers=HEADERS).json
+            self.assertEqual((usage['paid_credits'],usage['paid_analyses']),(0,9))
 
     def test_checkout_status_requires_owner_and_signed_webhook(self):
         who=hashlib.sha256(TOKEN.encode()).hexdigest()
@@ -310,8 +311,51 @@ class ServiceTests(unittest.TestCase):
                 self.assertEqual(r.status_code,200)
         self.assertEqual(self.client.get('/api/usage',headers=HEADERS).json['paid_credits'],1)
         first=self.post(); self.finish(first)
-        second=self.post(); self.finish(second)
+        # One credit covers ten paid analyses after the free one.
+        for _ in range(10):
+            paid=self.post(); self.assertEqual(paid.status_code,202); self.finish(paid)
         self.assertEqual(self.post().status_code,402)
+
+    def usage(self):
+        return self.client.get('/api/usage',headers=HEADERS).json
+
+    def pay(self, credits=1):
+        who=hashlib.sha256(TOKEN.encode()).hexdigest()
+        with module._jobs_conn() as db: db.execute('INSERT INTO payments VALUES(?,?,?,?)',('cs_'+os.urandom(6).hex(),who,credits,time.time()))
+
+    def test_one_credit_opens_a_pack_of_ten_analyses(self):
+        free=self.post(); self.finish(free)
+        self.pay()
+        u=self.usage(); self.assertEqual((u['paid_credits'],u['paid_analyses'],u['analyses_per_credit']),(1,10,10))
+        first=self.post(); self.finish(first)
+        u=self.usage(); self.assertEqual((u['paid_credits'],u['paid_analyses']),(0,9))
+        for _ in range(9):
+            r=self.post(); self.assertEqual(r.status_code,202); self.finish(r)
+        u=self.usage(); self.assertEqual((u['paid_credits'],u['paid_analyses']),(0,0))
+        blocked=self.post()
+        self.assertEqual((blocked.status_code,blocked.json['code']),(402,'payment_required'))
+        self.assertIn('One AI Credit covers 10 analyses',blocked.json['error'])
+
+    def test_failed_analysis_returns_to_the_pack_across_a_credit_boundary(self):
+        free=self.post(); self.finish(free)
+        self.pay(2)
+        for _ in range(10):
+            r=self.post(); self.finish(r)
+        u=self.usage(); self.assertEqual((u['paid_credits'],u['paid_analyses']),(1,10))
+        eleventh=self.post()
+        u=self.usage(); self.assertEqual((u['paid_credits'],u['paid_analyses']),(0,9))
+        self.finish(eleventh,'error')
+        u=self.usage(); self.assertEqual((u['paid_credits'],u['paid_analyses']),(1,10))
+
+    def test_analyses_per_credit_setting_restores_one_per_credit(self):
+        with patch.dict(os.environ,{'ADSCAN_ANALYSES_PER_CREDIT':'1'}):
+            free=self.post(); self.finish(free)
+            self.pay()
+            self.assertEqual(self.usage()['paid_analyses'],1)
+            r=self.post(); self.finish(r)
+            blocked=self.post()
+            self.assertEqual(blocked.status_code,402)
+            self.assertIn('Buy an AI Credit to analyze another video',blocked.json['error'])
 
     def test_unpaid_webhook_does_not_grant_credit(self):
         event={'type':'checkout.session.completed','data':{'object':{'id':'x','payment_status':'unpaid','mode':'payment'}}}
@@ -362,12 +406,15 @@ class ServiceTests(unittest.TestCase):
             who=hashlib.sha256(TOKEN.encode()).hexdigest()
             with module._jobs_conn() as db: db.execute('INSERT INTO payments VALUES(?,?,?,?)',('cs_bundle',who,3,time.time()))
             for _ in range(2): self.assertTrue(self.client.post(path+'/unlock',headers=HEADERS).json['unlocked'])
-            self.assertEqual(self.client.get('/api/usage',headers=HEADERS).json['paid_credits'],2)
+            # The unlock took one analysis from a pack of ten, once.
+            usage=self.client.get('/api/usage',headers=HEADERS).json
+            self.assertEqual((usage['paid_credits'],usage['paid_analyses']),(2,29))
             self.assertTrue(self.client.get(path,headers=HEADERS).json['unlocked'])
             self.assertEqual(self.thread.call_count,1) # Unlock never starts an AI job.
             paid=self.post(); self.finish(paid)
             self.assertTrue(self.client.get('/api/billing/export/'+paid.json['job_id'],headers=HEADERS).json['unlocked'])
-            self.assertEqual(self.client.get('/api/usage',headers=HEADERS).json['paid_credits'],1)
+            usage=self.client.get('/api/usage',headers=HEADERS).json
+            self.assertEqual((usage['paid_credits'],usage['paid_analyses']),(2,28))
 
     def test_old_free_report_keeps_exports(self):
         r=self.post(); self.finish(r)

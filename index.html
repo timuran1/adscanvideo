@@ -18,7 +18,7 @@
 <meta name="twitter:description" content="Upload a video file for a timestamped shot breakdown, video ad analysis, transcript notes, or production prompts. Your first on-screen report is free.">
 <meta name="twitter:image" content="https://adscanvideo.com/og-image.png">
 <meta name="adscan-api-base" content="https://api.adscanvideo.com/api">
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://adscanvideo.com/#organization","name":"AdScanVideo","url":"https://adscanvideo.com/"},{"@type":"WebApplication","@id":"https://adscanvideo.com/#app","name":"AdScanVideo","url":"https://adscanvideo.com/","operatingSystem":"Any","applicationCategory":"BusinessApplication","description":"Upload a video file for a timestamped report covering visible scenes, available dialogue, prompts, advertising strategy or production details.","featureList":["General video analysis","Video ad analysis","Video to prompt","Video to shot list","Transcript-aware reports","Word and PDF export"],"offers":[{"@type":"Offer","price":"0","priceCurrency":"USD","description":"First on-screen report free, up to 10 minutes; Watermarked Copy, Word and PDF after verified email login; clean exports cost one credit."},{"@type":"Offer","price":"3.99","priceCurrency":"USD","description":"One credit: one analysis with exports, or export unlock for one existing free report."},{"@type":"Offer","price":"9.99","priceCurrency":"USD","description":"Three non-subscription credits; analysis limit 10 minutes and 100 MB."},{"@type":"Offer","price":"14.99","priceCurrency":"USD","description":"Five non-subscription credits; analysis limit 10 minutes and 100 MB."},{"@type":"Offer","price":"39.99","priceCurrency":"USD","description":"Monthly Premium: 20 analyses per paid billing month, up to 45 minutes and 100 MB per upload."}],"publisher":{"@id":"https://adscanvideo.com/#organization"}}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://adscanvideo.com/#organization","name":"AdScanVideo","url":"https://adscanvideo.com/"},{"@type":"WebApplication","@id":"https://adscanvideo.com/#app","name":"AdScanVideo","url":"https://adscanvideo.com/","operatingSystem":"Any","applicationCategory":"BusinessApplication","description":"Upload a video file for a timestamped report covering visible scenes, available dialogue, prompts, advertising strategy or production details.","featureList":["General video analysis","Video ad analysis","Video to prompt","Video to shot list","Transcript-aware reports","Word and PDF export"],"offers":[{"@type":"Offer","price":"0","priceCurrency":"USD","description":"First on-screen report free, up to 10 minutes; Watermarked Copy, Word and PDF after verified email login; clean exports use one paid analysis."},{"@type":"Offer","price":"3.99","priceCurrency":"USD","description":"One AI Credit: 10 analyses with exports. An export unlock for an existing free report uses one of the 10."},{"@type":"Offer","price":"9.99","priceCurrency":"USD","description":"Three non-subscription AI Credits, 30 analyses; analysis limit 10 minutes and 100 MB."},{"@type":"Offer","price":"14.99","priceCurrency":"USD","description":"Five non-subscription AI Credits, 50 analyses; analysis limit 10 minutes and 100 MB."},{"@type":"Offer","price":"39.99","priceCurrency":"USD","description":"Monthly Premium: 20 analyses per paid billing month, up to 45 minutes and 100 MB per upload."}],"publisher":{"@id":"https://adscanvideo.com/#organization"}}]}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700;9..40,800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -1310,7 +1310,7 @@ nav {
   <div class="analyzer-outcomes" aria-label="Analysis output details">
     <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>Timestamps and visual detail</span>
     <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>Dialogue when audio is available</span>
-    <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>Free watermarked exports after email sign in; clean exports cost 1 AI Credit</span>
+    <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>Free watermarked exports after email sign in; clean exports use 1 paid analysis</span>
   </div>
 
   <div class="actions">
@@ -1398,10 +1398,10 @@ nav {
         <h3 id="export-preview-title" style="border-bottom:2px solid #4f8cf7;padding-bottom:12px;margin:8px 0 16px"></h3>
         <div id="export-preview-text" style="white-space:pre-wrap;font-size:.9rem;line-height:1.6"></div>
       </div>
-      <p>Email sign in unlocks free watermarked exports. One credit removes the watermark from Copy, Word and PDF. Buy a credit for $3.99 or use one you have. No rerun or subscription required.</p>
+      <p>Email sign in unlocks free watermarked exports. One paid analysis removes the watermark from Copy, Word and PDF. An AI Credit costs $3.99 and covers 10 analyses. No rerun or subscription required.</p>
     </details>
     <button type="button" id="free-export-login" class="report-primary" onclick="openEmailLogin('export')" hidden>Sign in for free watermarked exports</button>
-    <button id="export-unlock" class="report-primary" onclick="unlockReportExports()" hidden>Unlock exports · 1 AI Credit</button>
+    <button id="export-unlock" class="report-primary" onclick="unlockReportExports()" hidden>Unlock exports · 1 paid analysis</button>
   </section>
   <div class="result-actions">
     <button class="btn-ghost" onclick="copyResult()">
@@ -1452,7 +1452,7 @@ nav {
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/></svg>
       </div>
       <h3>Podcasts &amp; interviews</h3>
-      <p>Upload a podcast: up to 10 minutes free or with one AI Credit, or 45 minutes with Monthly Premium. Get notes and audible dialogue with timestamps; check quotes against the original recording.</p>
+      <p>Upload a podcast: up to 10 minutes free or with AI Credits, or 45 minutes with Monthly Premium. Get notes and audible dialogue with timestamps; check quotes against the original recording.</p>
     </div>
     <div class="usecase-card">
       <div class="usecase-icon" style="background: var(--amber-soft); color: var(--amber);">
@@ -1484,7 +1484,7 @@ nav {
     <div class="info-item">
       <div class="info-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg></div>
       <h3>Podcast &amp; interview notes</h3>
-      <p>Analyze a podcast: up to 10 minutes free or with one AI Credit, or 45 minutes with Monthly Premium. Review timestamped notes and audible quotes alongside your recording.</p>
+      <p>Analyze a podcast: up to 10 minutes free or with AI Credits, or 45 minutes with Monthly Premium. Review timestamped notes and audible quotes alongside your recording.</p>
     </div>
     <div class="info-item">
       <div class="info-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></div>
@@ -1499,7 +1499,7 @@ nav {
     <div class="info-item">
       <div class="info-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg></div>
       <h3>Upload your video</h3>
-      <p>Upload an MP4, MOV, WebM, or MKV file up to 100 MB. Free and single credits: 10 minutes. Monthly Premium: 45 minutes.</p>
+      <p>Upload an MP4, MOV, WebM, or MKV file up to 100 MB. Free and AI Credit analyses: 10 minutes. Monthly Premium: 45 minutes.</p>
     </div>
   </div>
 </div>
@@ -1514,7 +1514,7 @@ nav {
       <div class="step-num">1</div>
       <div class="step-body">
         <h3>Drop your video</h3>
-        <p>Upload an MP4, MOV, WebM, or MKV file up to 100 MB. Free and single credits: 10 minutes. Monthly Premium: 45 minutes.</p>
+        <p>Upload an MP4, MOV, WebM, or MKV file up to 100 MB. Free and AI Credit analyses: 10 minutes. Monthly Premium: 45 minutes.</p>
       </div>
     </div>
     <div class="step">
@@ -1528,7 +1528,7 @@ nav {
       <div class="step-num">3</div>
       <div class="step-body">
         <h3>Get your analysis</h3>
-        <p>AI analyzes your video and available audio to build your report. Follow the progress and review the report on screen. Paid analyses include clean Copy, Word and PDF. Sign in for watermarked exports of a free report, or use one credit to remove its watermark.</p>
+        <p>AI analyzes your video and available audio to build your report. Follow the progress and review the report on screen. Paid analyses include clean Copy, Word and PDF. Sign in for watermarked exports of a free report, or use one paid analysis to remove its watermark.</p>
       </div>
     </div>
   </div>
@@ -1538,7 +1538,7 @@ nav {
 <div class="pricing reveal" id="pricing">
   <div class="section-header">
     <h2>Simple pricing</h2>
-    <p>Your first on-screen report is free. Buy AI Credits one at a time or save with a bundle. Each AI Credit runs an analysis with exports, unlocks exports for an existing free report, or is spent in the AI studio. A failed job does not use up your free sample.</p>
+    <p>Your first on-screen report is free. One AI Credit covers 10 analyses with exports, or is spent in the AI studio. Unlocking exports for an existing free report uses 1 of the 10. Buy AI Credits one at a time or save with a bundle. A failed job does not use up your free sample.</p>
   </div>
   <div class="pricing-row">
     <div class="plan">
@@ -1548,7 +1548,7 @@ nav {
         <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>Your first report</li>
         <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>Videos up to 10 min</li>
         <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>All modes · report on screen</li>
-        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>Watermarked exports with email sign in; clean exports for 1 AI Credit</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>Watermarked exports with email sign in; clean exports use 1 paid analysis</li>
         <li>No signup</li>
       </ul>
       <a href="#input-zone" class="plan-cta secondary">Start free</a>
@@ -1561,9 +1561,9 @@ nav {
       <p style="font-size:.76rem;color:var(--ink-muted);margin:4px 0 0;">AI Credits also work in the <a href="#studio" style="color:inherit">AI studio</a> for swaps, new videos and images. Monthly Premium covers analyses only.</p>
       <ul>
         <li>Videos up to 10 minutes</li>
-        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>Pay per video, no sub</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>10 analyses per AI Credit</li>
         <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>AI studio: swaps, new videos and images</li>
-        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>One analysis, or one free-report export unlock</li>
+        <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>A free-report export unlock uses 1 of the 10</li>
         <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>Export to Word &amp; PDF</li>
         <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>No subscription</li>
       </ul>
@@ -1572,7 +1572,7 @@ nav {
         <button class="plan-cta secondary" style="flex:1" onclick="buyCredit('pack3')" data-checkout data-offer="pack3">3 AI Credits · $9.99</button>
         <button class="plan-cta secondary" style="flex:1" onclick="buyCredit('pack5')" data-checkout data-offer="pack5">5 AI Credits · $14.99</button>
       </div>
-      <p style="font-size:.76rem;color:var(--ink-muted);margin-top:10px">Save $1.98 with 3 AI Credits or $4.96 with 5 compared with buying them one at a time. No subscription. Bundle analyses remain limited to 10 minutes and 100 MB.</p>
+      <p style="font-size:.76rem;color:var(--ink-muted);margin-top:10px">3 AI Credits cover 30 analyses and 5 cover 50. Save $1.98 with 3 or $4.96 with 5 compared with buying them one at a time. No subscription. Bundle analyses remain limited to 10 minutes and 100 MB.</p>
     </div>
     <div class="plan" id="monthly-plan">
       <h3 id="monthly-title">Monthly Premium</h3>
@@ -1648,7 +1648,7 @@ nav {
     <button class="modal-close" onclick="closeCredits()" aria-label="Close">&times;</button>
     <p class="credit-context" id="credit-context">Pay only when you need more</p>
     <h3 id="credit-title">Get AI Credits</h3>
-    <p id="billing-message" role="status">Your free report stays free. Use a credit for another analysis or to unlock exports.</p>
+    <p id="billing-message" role="status">Your free report stays free. One AI Credit covers 10 more analyses, with exports.</p>
     <div class="credit-benefits"><span>Copy text</span><span>Word document</span><span>PDF report</span></div>
     <div class="credit-offers" id="credit-offers">
       <button type="button" class="plan-cta primary" onclick="buyCredit('single', !!storage.get('adsv_export_job'))" data-checkout>Buy 1 AI Credit · $3.99</button>
@@ -1658,7 +1658,7 @@ nav {
       </div>
       <p class="credit-fineprint">One time purchase. No subscription.</p>
     </div>
-    <p class="credit-terms">1 AI Credit = 1 analysis with exports, or exports for 1 existing free report, or AI studio use at the rates shown there. No rerun needed.<br>Analyses: up to 10 minutes and 100 MB.</p>
+    <p class="credit-terms">1 AI Credit = 10 analyses with exports, or AI studio use at the rates shown there. Unlocking exports for an existing free report uses 1 of the 10, with no rerun.<br>Analyses: up to 10 minutes and 100 MB.</p>
     <button type="button" class="credit-read-free" onclick="closeCredits()">Keep reading my free report</button>
 
   </div>
@@ -1774,7 +1774,7 @@ function renderReport(text) {
   target.append(document.createTextNode(text.slice(cursor)));
 }
 let bundleOffers = [], reportJobId = null, exportsUnlocked = false, exportUnlockBusy = false, checkoutOffer = "single";
-let freeCount = 1, paidCredits = 0, monthlyRemaining = 0, monthlyEnabled = null, usageState = 'loading', reportEmailEnabled = false, manageBillingUrl = '', billingEnabled = null, busy = false, freePolicy = 'daily';
+let freeCount = 1, paidCredits = 0, paidAnalyses = 0, analysesPerCredit = 10, monthlyRemaining = 0, monthlyEnabled = null, usageState = 'loading', reportEmailEnabled = false, manageBillingUrl = '', billingEnabled = null, busy = false, freePolicy = 'daily';
 const storage = {
   get(key) { try { return localStorage.getItem(key); } catch { return null; } },
   set(key, value) { try { localStorage.setItem(key, value); } catch {} },
@@ -1885,7 +1885,7 @@ async function api(path, options = {}) {
 }
 // Free, monthly and paid analyses left, or null while that is unknown.
 function allowanceTotal() {
-  return usageState === 'ready' ? (freeCount || 0) + (monthlyRemaining || 0) + (paidCredits || 0) : null;
+  return usageState === 'ready' ? (freeCount || 0) + (monthlyRemaining || 0) + (paidAnalyses || 0) : null;
 }
 let shrunkCopy = null;
 // After a dropped upload: true only if the server answers and the allowance is unchanged,
@@ -1897,7 +1897,7 @@ async function uploadNeverArrived(before) {
     await new Promise(resolve => setTimeout(resolve, wait));
     try {
       const data = await api('/usage');
-      return (data.free_remaining || 0) + (data.monthly_remaining || 0) + (data.paid_credits || 0) === before;
+      return (data.free_remaining || 0) + (data.monthly_remaining || 0) + (data.paid_analyses ?? data.paid_credits ?? 0) === before;
     } catch {}
   }
   return false;
@@ -1910,7 +1910,7 @@ async function refreshUsage() {
     document.getElementById('account-status').textContent = accountSignedIn ? 'Signed in as ' + accountEmail : 'Sign in with email to keep AI Credits and reports across devices.';
     document.getElementById('account-signin-button').hidden = accountSignedIn;
     document.getElementById('email-preferences-button').hidden = !accountSignedIn; document.getElementById('logout-button').hidden = !accountSignedIn;
-    freeCount = data.free_remaining; freePolicy = data.free_policy === 'sample' ? 'sample' : 'daily'; paidCredits = data.paid_credits; monthlyRemaining = data.monthly_remaining || 0;
+    freeCount = data.free_remaining; freePolicy = data.free_policy === 'sample' ? 'sample' : 'daily'; paidCredits = data.paid_credits; paidAnalyses = data.paid_analyses ?? data.paid_credits ?? 0; analysesPerCredit = data.analyses_per_credit || 1; monthlyRemaining = data.monthly_remaining || 0;
     monthlyEnabled = typeof data.subscription_enabled === 'boolean' ? data.subscription_enabled : null;
     reportEmailEnabled = data.report_email_enabled === true; usageState = 'ready'; manageBillingUrl = data.manage_billing_url || '';
     billingEnabled = typeof data.billing_enabled === 'boolean' ? data.billing_enabled : null; bundleOffers = data.bundle_offers || [];
@@ -2137,9 +2137,9 @@ function q() {
 }
 
 function updateUI() {
-  document.getElementById('free-count').textContent = (freePolicy === 'sample' ? (freeCount ? 'Free sample available' : 'Free sample used') : freeCount + ' free today') + (monthlyRemaining ? ' · ' + monthlyRemaining + ' monthly left' : '') + (paidCredits ? ' · ' + paidCredits + (paidCredits === 1 ? ' AI Credit' : ' AI Credits') : '');
+  document.getElementById('free-count').textContent = (freePolicy === 'sample' ? (freeCount ? 'Free sample available' : 'Free sample used') : freeCount + ' free today') + (monthlyRemaining ? ' · ' + monthlyRemaining + ' monthly left' : '') + (paidAnalyses ? ' · ' + paidAnalyses + (paidAnalyses === 1 ? ' paid analysis left' : ' paid analyses left') : '');
   document.getElementById('try-btn').disabled = busy;
-  document.getElementById('analyze-button-label').textContent = busy ? 'Analyzing…' : monthlyRemaining ? 'Analyze · use 1 monthly analysis' : freeCount ? 'Analyze free' : paidCredits ? 'Analyze · use 1 AI Credit' : 'Analyze video';
+  document.getElementById('analyze-button-label').textContent = busy ? 'Analyzing…' : monthlyRemaining ? 'Analyze · use 1 monthly analysis' : freeCount ? 'Analyze free' : paidAnalyses ? 'Analyze · use 1 of ' + paidAnalyses + ' paid' : 'Analyze video';
   document.querySelectorAll('.tab-btn,.mode-ch').forEach(el => { el.disabled = busy; });
   document.getElementById('file').disabled = busy;
   document.querySelectorAll('[data-checkout]').forEach(el => {
@@ -2279,7 +2279,7 @@ async function tryFree() {
     busy = false; updateUI();
     if (allowanceTotal() === 0) {
       track('quota_blocked', { analysis_mode: mode, input_method: 'upload', blocked_at: 'before_upload' });
-      message(freePolicy === 'sample' ? 'The free sample report has already been used. Buy an AI Credit to analyze another video.' : 'Your free analysis for today is used. Buy an AI Credit to analyze another video, or return after the daily reset.', 'error');
+      message(freePolicy === 'sample' ? 'The free sample report has already been used. One AI Credit covers 10 more analyses.' : 'Your free analysis for today is used. One AI Credit covers 10 more analyses, or return after the daily reset.', 'error');
       showCredits();
       return;
     }
@@ -2397,7 +2397,7 @@ refreshUsage().then(async () => {
             await refreshUsage();
             const offer = storage.get('adsv_checkout_offer') || 'single';
             trackJobOnce('payment_confirmed', sessionId, { currency: 'USD', value: {single:3.99,pack3:9.99,pack5:14.99}[offer], offer });
-            message('Payment confirmed. Your credits are ready.');
+            message('Payment confirmed. You have ' + paidAnalyses + ' paid ' + (paidAnalyses === 1 ? 'analysis' : 'analyses') + ' ready.');
             const pendingReport = storage.get('adsv_export_job');
             if (pendingReport) { await pollJob(pendingReport); if (reportJobId === pendingReport) await unlockReportExports(); }
             storage.remove('adsv_checkout_offer');
@@ -2431,8 +2431,8 @@ function showCredits() {
   if (document.getElementById('credit-overlay').classList.contains('hidden')) previousFocus = document.activeElement;
   const exportIntent = !!storage.get('adsv_export_job');
   document.getElementById('credit-context').textContent = exportIntent ? 'Your report is ready' : 'Pay only when you need more';
-  document.getElementById('credit-title').textContent = exportIntent ? 'Unlock this report’s exports' : 'Get AI Credits';
-  document.getElementById('billing-message').textContent = exportIntent ? 'Keep the full report in Copy, Word and PDF. One AI Credit unlocks all three, without a new analysis.' : 'Your free report stays free. Use AI Credits for another analysis, to unlock exports, or in the AI studio.';
+  document.getElementById('credit-title').textContent = exportIntent ? 'Unlock this report’s exports' : '10 more analyses for $3.99';
+  document.getElementById('billing-message').textContent = exportIntent ? 'Keep the full report in Copy, Word and PDF. One AI Credit unlocks all three and leaves 9 more analyses.' : 'Your free report stays free. One AI Credit covers 10 more analyses with exports, or is spent in the AI studio.';
   document.getElementById('credit-offers').hidden = false;
 
   document.querySelector('.credit-read-free').hidden = !reportJobId;
@@ -2468,8 +2468,8 @@ async function refreshExportAccess() {
     exportsUnlocked = data.ready && data.unlocked;
     canExportReport = data.ready && (data.can_export || data.unlocked); reportWatermarked = data.watermarked !== false;
     document.getElementById('free-export-login').hidden = !data.ready || !data.free_export_enabled || canExportReport;
-    label.textContent = exportsUnlocked ? 'Your paid report exports are ready, without a watermark.' : canExportReport ? 'Free exports include an AdScanVideo watermark. Use one credit for clean Copy, Word and PDF.' : 'Read your full report here. Sign in with email for free watermarked exports, or use one credit for clean exports.';
-    button.textContent = paidCredits > 0 || monthlyRemaining > 0 ? 'Remove watermark · use 1 AI Credit' : 'Get clean exports · $3.99';
+    label.textContent = exportsUnlocked ? 'Your paid report exports are ready, without a watermark.' : canExportReport ? 'Free exports include an AdScanVideo watermark. Use one paid analysis for clean Copy, Word and PDF.' : 'Read your full report here. Sign in with email for free watermarked exports, or use one paid analysis for clean exports.';
+    button.textContent = paidAnalyses > 0 ? 'Remove watermark · use 1 paid analysis' : monthlyRemaining > 0 ? 'Remove watermark · use 1 monthly analysis' : 'Get clean exports · $3.99';
     button.hidden = exportsUnlocked || !data.ready;
     const preview = document.getElementById('export-preview');
     preview.hidden = exportsUnlocked || !data.ready;

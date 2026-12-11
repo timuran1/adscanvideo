@@ -118,6 +118,13 @@ def install(app, jobs, db_path, runner):
         except ValueError:
             return 0.0
 
+    def analyses_per_credit():
+        # ADSCAN_ANALYSES_PER_CREDIT=1 restores one analysis per credit.
+        try:
+            return max(1, int(os.getenv('ADSCAN_ANALYSES_PER_CREDIT', '10')))
+        except ValueError:
+            return 10
+
     def allowance(db, who, ip):
         policy = free_policy()
         if policy == 'sample':
@@ -130,13 +137,20 @@ def install(app, jobs, db_path, runner):
             day = time.strftime('%Y-%m-%d', time.gmtime())
             used = db.execute("SELECT COUNT(*) FROM access a JOIN jobs j ON j.id=a.job WHERE a.day=? AND (a.ip=? OR a.owner=?) AND a.tier='free' AND j.status!='error'", (day, ip, who)).fetchone()[0]
         paid = db.execute('SELECT COALESCE(SUM(credits),0) FROM payments WHERE owner=?', (who,)).fetchone()[0]
-        spent = db.execute("SELECT COUNT(*) FROM access a JOIN jobs j ON j.id=a.job WHERE a.owner=? AND a.tier='paid' AND j.status!='error'", (who,)).fetchone()[0]
-        spent += db.execute("SELECT COUNT(*) FROM export_unlocks WHERE owner=? AND tier='paid'", (who,)).fetchone()[0]
-        # AI studio generations spend paid credits too; failed ones give them back.
-        spent += studio.spent(db, who)
+        # One AI Credit opens a pack of analyses. Paid analyses and paid export unlocks
+        # come out of the open pack; a failed job gives its analysis back.
+        per = analyses_per_credit()
+        analyses = db.execute("SELECT COUNT(*) FROM access a JOIN jobs j ON j.id=a.job WHERE a.owner=? AND a.tier='paid' AND j.status!='error'", (who,)).fetchone()[0]
+        analyses += db.execute("SELECT COUNT(*) FROM export_unlocks WHERE owner=? AND tier='paid'", (who,)).fetchone()[0]
+        packs = -(-analyses // per)
+        # AI studio generations spend whole credits too; failed ones give them back.
+        spent = packs + studio.spent(db, who)
+        credits_left = max(0, paid-spent)
+        pack_left = packs*per - analyses if paid >= spent else 0
         periods = active_periods(db, who)
         has_subscription = db.execute("SELECT 1 FROM subscriptions WHERE owner=? AND status!='canceled'", (who,)).fetchone()
-        return {'free_remaining': max(0, 1-used), 'paid_credits': max(0, paid-spent),
+        return {'free_remaining': max(0, 1-used), 'paid_credits': credits_left,
+                'paid_analyses': pack_left + credits_left*per, 'analyses_per_credit': per,
                 'monthly_remaining': sum(row[2] for row in periods),
                 'monthly_ends_at': min((row[1] for row in periods), default=None),
                 'subscription_enabled': subscription_enabled(),
@@ -393,19 +407,21 @@ def install(app, jobs, db_path, runner):
         with connect() as db:
             db.execute('BEGIN IMMEDIATE')
             data = allowance(db, who, ip)
-            if not data['free_remaining'] and not data['monthly_remaining'] and not data['paid_credits']:
+            if not data['free_remaining'] and not data['monthly_remaining'] and not data['paid_analyses']:
+                per = data['analyses_per_credit']
+                buy = 'Buy an AI Credit' if per == 1 else f'One AI Credit covers {per} analyses. Buy one'
                 if data['free_policy'] != 'sample':
-                    message = 'Your free analysis for today is used. Buy a credit to analyze another video, or return after the daily reset.'
+                    message = f'Your free analysis for today is used. {buy} to analyze another video, or return after the daily reset.'
                 elif db.execute("""SELECT COUNT(*) FROM access a LEFT JOIN jobs j ON j.id=a.job
                         WHERE a.tier='free' AND (j.status IS NULL OR j.status!='error') AND a.created>=? AND a.owner=?""",
                         (sample_since(), who)).fetchone()[0]:
-                    message = 'You have used your free sample report. Buy a credit to analyze another video. Your first report is still available.'
+                    message = f'You have used your free sample report. {buy} to analyze another video. Your first report is still available.'
                 else:
                     # Blocked by the network match only: this browser has no report of its own.
-                    message = 'A free sample report has already been used on this network. Buy a credit to analyze a video.'
+                    message = f'A free sample report has already been used on this network. {buy} to analyze a video.'
                 return None, (jsonify(error=message, code='payment_required', **data), 402)
             recent = db.execute('SELECT COUNT(*) FROM access WHERE (ip=? OR owner=?) AND created>?', (ip, who, time.time()-86400)).fetchone()[0]
-            if recent >= (40 if data['monthly_remaining'] or data['paid_credits'] else 20):
+            if recent >= (40 if data['monthly_remaining'] or data['paid_analyses'] else 20):
                 return None, (jsonify(error='Too many attempts. Please try again tomorrow.', code='rate_limited'), 429)
             active = db.execute("SELECT COUNT(*) FROM jobs WHERE status NOT IN ('done','error')").fetchone()[0]
             if active >= 1:
@@ -619,13 +635,13 @@ def install(app, jobs, db_path, runner):
             if state[0] and (clean_paid or not email_auth.configured()):
                 return jsonify(unlocked=True)
             data = allowance(db,who,ip_key())
-            # A purchased credit unlocks this report permanently; no AI rerun.
-            if data['paid_credits']:
+            # One paid analysis unlocks this report permanently; no AI rerun.
+            if data['paid_analyses']:
                 tier, invoice = 'paid', ''
             else:
                 invoice = next((i for i,_,left in active_periods(db,who) if left), '')
                 if not invoice:
-                    return jsonify(error='Use one credit to unlock Copy, Word and PDF for this report.', code='payment_required'), 402
+                    return jsonify(error='Use one paid analysis to unlock Copy, Word and PDF for this report.', code='payment_required'), 402
                 tier = 'monthly'
             db.execute('INSERT INTO export_unlocks VALUES(?,?,?,?,?)', (jid,who,tier,invoice,time.time()))
         return jsonify(unlocked=True)

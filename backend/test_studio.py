@@ -87,6 +87,22 @@ class StudioTests(unittest.TestCase):
         self.assertEqual(self.submits(), [])
         self.assertEqual(self.client.get('/api/usage', headers=HEADERS).json['free_remaining'], 1)
 
+    def test_a_credit_opened_as_an_analysis_pack_cannot_also_pay_for_a_generation(self):
+        post = lambda: self.client.post('/api/analyze', json={'url': 'https://example.com/video.mp4', 'mode': 'summary'}, headers=HEADERS)
+        free = post(); module.jobs[free.json['job_id']].update(status='done')
+        self.credit(1)
+        paid = post(); module.jobs[paid.json['job_id']].update(status='done')
+        usage = self.client.get('/api/usage', headers=HEADERS).json
+        self.assertEqual((usage['paid_credits'], usage['paid_analyses']), (0, 9))
+        r = self.generate()
+        self.assertEqual((r.status_code, r.json['code'], r.json['credits_needed']), (402, 'payment_required', 1))
+        self.assertEqual(self.submits(), [])
+        # A second credit stays whole for the studio while the pack keeps serving analyses.
+        self.credit(1)
+        self.assertEqual(self.generate().status_code, 202)
+        usage = self.client.get('/api/usage', headers=HEADERS).json
+        self.assertEqual((usage['paid_credits'], usage['paid_analyses']), (0, 9))
+
     def test_recreate_spends_credits_names_references_and_returns_the_video(self):
         self.credit(2)
         face, voice = self.asset('image'), self.asset('audio')
