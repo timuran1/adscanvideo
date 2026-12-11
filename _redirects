@@ -4,3 +4,5 @@
 /config.json /config.json  404
 /wordpress/* /wordpress/*  404
 /test/*      /test/*       404
+/blog/analyze-45-minute-video/ /blog/analyze-video-podcast/ 301
+/blog/analyze-45-minute-video /blog/analyze-video-podcast/ 301

@@ -132,6 +132,13 @@ unlocks come out of the open pack, and a failed analysis goes back into it. The
 AI studio only spends whole, unopened credits. `/api/usage` reports whole credits
 as `paid_credits` and the analyses they cover as `paid_analyses`.
 
+Under `ADSCAN_FREE_POLICY=sample`, a verified email account gets 3 free analyses
+per UTC calendar month (`ADSCAN_SIGNED_IN_FREE_PER_MONTH`, default 3; set it to 1
+to go back to the single sample). They are counted on the account alone, with no
+network match, and a report made before signing in counts once it moves to the
+account. Anonymous visitors keep one sample. `/api/usage` reports `free_limit`,
+`signed_in_free_per_month` and, for a signed-in account, `reset_at`.
+
 ## Monthly subscription launch gate
 
 The recurring implementation is staged but remains disabled in production until

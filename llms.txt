@@ -17,7 +17,7 @@ only. No account is required.
 
 ## AI studio: swap in video and recreate
 
-The AI studio on the homepage can change or remake a short clip and create images. It works on its own or after a report and runs on AI Credits, which are the same one-time credits (USD $3.99 for 1, $9.99 for 3, $14.99 for 5). Monthly Premium analyses cannot be used in the AI studio.
+The AI studio on the homepage can change or remake a short clip and create images. It works on its own or after a report and runs on AI Credits, which are the same one-time credits (USD $3.99 for 1, $9.99 for 3, $14.99 for 5). Free reports cannot be used in the AI studio.
 
 - Swap in video: replace a person, product or object in an uploaded clip of 4 to 30 seconds using 1 to 8 reference photos, or give a reference character the clip's motion. 1 AI Credit per 10 seconds for clips up to 15 seconds; 1 AI Credit per 4 seconds for longer clips.
 - Recreate: make a new 1080p video of 5 to 30 seconds from a prompt, with optional reference photos, a reference clip and voice or sound references. 1 AI Credit per 15 seconds.
@@ -26,8 +26,7 @@ The AI studio on the homepage can change or remake a short clip and create image
 
 ## Limits and accuracy
 
-- Free and AI Credit video duration: 10 minutes
-- $39.99 monthly premium video duration: 45 minutes; 20 analyses per paid billing month
+- Video duration: up to 10 minutes
 - Maximum uploaded file size: 100 MB. In current Chrome, Edge and Safari, a larger file is automatically reduced to a smaller copy in the browser before upload
 - Video and available audio are analyzed; brief actions and details can be missed
 - Audible dialogue can be included; verify quotes against the original recording
@@ -37,19 +36,16 @@ The AI studio on the homepage can change or remake a short clip and create image
 
 ## Pricing status
 
-The first analysis is free as a one-time sample, with no signup. Failed
-analyses restore it. One AI Credit costs USD $3.99 and
-covers 10 analyses, with no subscription; tax is included where applicable. Monthly Premium costs USD $39.99 per month for 20 analyses, up to 45 minutes each.
-Unused monthly analyses expire at the end of the paid period. Cancel using the
-Stripe billing portal. Sign in with a verified email link to restore analysis access.
+The first analysis is free with no signup. Signing in with a verified email
+link gives 3 free analyses per calendar month. Failed analyses are returned. One AI Credit costs USD $3.99 and
+covers 10 analyses, with no subscription; tax is included where applicable. There is no subscription plan.
+Sign in with a verified email link to restore credits and reports in another browser.
 
 ## Official pages
 
 - [How to analyze a video: build an evidence log](https://adscanvideo.com/blog/how-to-analyze-a-video/): define the question, separate visible and audible evidence from interpretation, replay important moments, and use a free manual CSV log.
 
 - [Video ad hook checklist and free manual CSV worksheet](https://adscanvideo.com/blog/what-makes-great-video-ad-hook/): Review the first three seconds, separate visible objects from offers, and label source observations and editorial edit hypotheses. This is not an automatic product score.
-
-- [Analyze a 45-minute video](https://adscanvideo.com/blog/analyze-45-minute-video/): Premium limits, file preparation, focused questions and a timestamp review worksheet.
 
 - [AI video analysis vs frame-by-frame review](https://adscanvideo.com/blog/ai-video-analysis-frame-by-frame-accuracy/): Current video/audio processing scope, source replay, repeated action and dialogue tests, and a free CSV verification worksheet.
 
@@ -99,7 +95,7 @@ Contact: support@adscanvideo.com
 - [Google Ads Creative Guidance: review video ads before you test](https://adscanvideo.com/blog/google-ads-creative-guidance-review/): find Creative guidance in Video Analytics, verify platform suggestions against the source file, and record one testable hypothesis with a blank manual CSV worksheet.
 
 ## Credit bundles and exports
-One-time credits: $3.99 for 1, $9.99 for 3, $14.99 for 5. One credit covers 10 analyses, each up to 10 minutes, with Copy, Word and PDF included. Unlocking these actions for an existing free report uses one of the 10, without rerunning AI. Free reports are readable on screen without login; verified email login enables watermarked Copy, Word and PDF. One paid analysis removes the watermark without rerunning the report. Earlier reports keep export access. Use email login to restore unused credits. Monthly Premium remains $39.99 for 20 analyses per paid billing month, up to 45 minutes per upload and 100 MB. Unused monthly analyses expire; one-time bundles do not renew.
+One-time credits: $3.99 for 1, $9.99 for 3, $14.99 for 5. One credit covers 10 analyses, each up to 10 minutes, with Copy, Word and PDF included. Unlocking these actions for an existing free report uses one of the 10, without rerunning AI. Free reports are readable on screen without login; verified email login enables watermarked Copy, Word and PDF. One paid analysis removes the watermark without rerunning the report. Earlier reports keep export access. Use email login to restore unused credits. One-time bundles do not renew.
 
 - [Free manual prompt revision CSV](https://adscanvideo.com/blog/assets/video-prompt-revision-worksheet.csv): Separate source evidence, generated report excerpts, editorial changes and measured generation results.
 

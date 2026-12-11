@@ -1,4 +1,5 @@
 """Admission, durable allowances, private jobs, bounded workers and Stripe checkout."""
+import calendar
 import hashlib
 import hmac
 import ipaddress
@@ -118,6 +119,14 @@ def install(app, jobs, db_path, runner):
         except ValueError:
             return 0.0
 
+    def signed_in_free_per_month():
+        # Free reports per UTC calendar month for a verified email account, under the
+        # 'sample' policy. ADSCAN_SIGNED_IN_FREE_PER_MONTH=1 restores the single sample.
+        try:
+            return max(1, int(os.getenv('ADSCAN_SIGNED_IN_FREE_PER_MONTH', '3')))
+        except ValueError:
+            return 3
+
     def analyses_per_credit():
         # ADSCAN_ANALYSES_PER_CREDIT=1 restores one analysis per credit.
         try:
@@ -127,7 +136,20 @@ def install(app, jobs, db_path, runner):
 
     def allowance(db, who, ip):
         policy = free_policy()
-        if policy == 'sample':
+        free_limit, reset_at = 1, None
+        monthly_free = signed_in_free_per_month() if policy == 'sample' and email_auth.configured() else 1
+        if monthly_free > 1 and db.execute('SELECT 1 FROM email_accounts WHERE owner=?', (who,)).fetchone():
+            # A verified email account gets a monthly allowance counted on the account
+            # alone, so other people on the same network do not use it up. The sample
+            # report used before signing in moves to the account and counts here.
+            now = time.gmtime()
+            start = calendar.timegm((now.tm_year, now.tm_mon, 1, 0, 0, 0))
+            reset_at = calendar.timegm((now.tm_year + now.tm_mon//12, now.tm_mon % 12 + 1, 1, 0, 0, 0))
+            free_limit = monthly_free
+            used = db.execute("""SELECT COUNT(*) FROM access a LEFT JOIN jobs j ON j.id=a.job
+                WHERE a.tier='free' AND (j.status IS NULL OR j.status!='error') AND a.created>=? AND a.owner=?""",
+                (max(start, sample_since()), who)).fetchone()[0]
+        elif policy == 'sample':
             # LEFT JOIN: a job row that no longer exists still counts as used.
             used = db.execute("""SELECT COUNT(*) FROM access a LEFT JOIN jobs j ON j.id=a.job
                 WHERE a.tier='free' AND (j.status IS NULL OR j.status!='error') AND a.created>=?
@@ -149,7 +171,8 @@ def install(app, jobs, db_path, runner):
         pack_left = packs*per - analyses if paid >= spent else 0
         periods = active_periods(db, who)
         has_subscription = db.execute("SELECT 1 FROM subscriptions WHERE owner=? AND status!='canceled'", (who,)).fetchone()
-        return {'free_remaining': max(0, 1-used), 'paid_credits': credits_left,
+        return {'free_remaining': max(0, free_limit-used), 'free_limit': free_limit,
+                'signed_in_free_per_month': monthly_free if monthly_free > 1 else 0, 'paid_credits': credits_left,
                 'paid_analyses': pack_left + credits_left*per, 'analyses_per_credit': per,
                 'monthly_remaining': sum(row[2] for row in periods),
                 'monthly_ends_at': min((row[1] for row in periods), default=None),
@@ -159,7 +182,7 @@ def install(app, jobs, db_path, runner):
                 'bundle_offers': [name for name, env in [('pack3','STRIPE_PRICE_PACK3'),('pack5','STRIPE_PRICE_PACK5')] if billing_enabled() and os.getenv(env)],
                 'manage_billing_url': os.getenv('STRIPE_PORTAL_LOGIN_URL', '') if has_subscription else '',
                 'free_policy': policy,
-                'reset_at': None if policy == 'sample' else (int(time.time())//86400+1)*86400,
+                'reset_at': reset_at if policy == 'sample' else (int(time.time())//86400+1)*86400,
                 'billing_enabled': billing_enabled(), 'max_duration': 2700 if any(row[2] for row in periods) else 600}
 
     def active_periods(db, who):
@@ -410,15 +433,19 @@ def install(app, jobs, db_path, runner):
             if not data['free_remaining'] and not data['monthly_remaining'] and not data['paid_analyses']:
                 per = data['analyses_per_credit']
                 buy = 'Buy an AI Credit' if per == 1 else f'One AI Credit covers {per} analyses. Buy one'
+                more = f"Sign in with email for {data['signed_in_free_per_month']} free reports a month. " if data['signed_in_free_per_month'] else ''
                 if data['free_policy'] != 'sample':
                     message = f'Your free analysis for today is used. {buy} to analyze another video, or return after the daily reset.'
+                elif data['free_limit'] > 1:
+                    reset = time.strftime('%-d %B', time.gmtime(data['reset_at']))
+                    message = f"You have used your {data['free_limit']} free reports for this month. They return on {reset}. {buy} to analyze another video now."
                 elif db.execute("""SELECT COUNT(*) FROM access a LEFT JOIN jobs j ON j.id=a.job
                         WHERE a.tier='free' AND (j.status IS NULL OR j.status!='error') AND a.created>=? AND a.owner=?""",
                         (sample_since(), who)).fetchone()[0]:
-                    message = f'You have used your free sample report. {buy} to analyze another video. Your first report is still available.'
+                    message = f'You have used your free sample report. {more}{buy} to analyze another video. Your first report is still available.'
                 else:
                     # Blocked by the network match only: this browser has no report of its own.
-                    message = f'A free sample report has already been used on this network. {buy} to analyze a video.'
+                    message = f'A free sample report has already been used on this network. {more}{buy} to analyze a video.'
                 return None, (jsonify(error=message, code='payment_required', **data), 402)
             recent = db.execute('SELECT COUNT(*) FROM access WHERE (ip=? OR owner=?) AND created>?', (ip, who, time.time()-86400)).fetchone()[0]
             if recent >= (40 if data['monthly_remaining'] or data['paid_analyses'] else 20):

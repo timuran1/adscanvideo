@@ -91,3 +91,74 @@ class EmailAuthTests(unittest.TestCase):
         self.assertEqual(self.client.post('/api/auth/email',headers=h,json={'email':'other@example.com'}).status_code,202)
         t=re.search('/login/#([A-Za-z0-9_-]+)',self.sender.call_args.kwargs['json']['text'])[1];v=self.verify(t,h)
         self.assertFalse(v.json['reports_attached']);self.assertEqual(self.client.get('/api/usage',headers={'Authorization':'Bearer '+v.json['owner_token']}).json['paid_credits'],0);self.assertEqual(self.client.get('/api/usage',headers=h).json['paid_credits'],2)
+
+class SignedInFreeReportsTests(unittest.TestCase):
+    client=None
+    setUp_base=EmailAuthTests.setUp;clean=EmailAuthTests.clean;issue=EmailAuthTests.issue;verify=EmailAuthTests.verify
+    finish=ServiceTests.finish;age_access=ServiceTests.age_access
+    def setUp(self):
+        self.setUp_base()
+        patcher=patch.dict(os.environ,{'ADSCAN_FREE_POLICY':'sample'});patcher.start();self.addCleanup(patcher.stop)
+    def sign_in(self,headers=HEADERS):
+        v=self.verify(self.issue(),headers);self.assertEqual(v.status_code,200)
+        return {'Authorization':'Bearer '+v.json['owner_token']}
+    def run_free(self,h,status='done'):
+        r=ServiceTests.post(self,h);self.assertEqual(r.status_code,202);self.finish(r,status);return r
+    def usage(self,h):
+        u=self.client.get('/api/usage',headers=h).json
+        return u['free_remaining'],u['free_limit']
+    def test_anonymous_visitor_keeps_one_sample_and_is_offered_sign_in(self):
+        self.assertEqual(self.usage(HEADERS),(1,1))
+        self.run_free(HEADERS)
+        blocked=ServiceTests.post(self)
+        self.assertEqual(blocked.status_code,402)
+        self.assertIn('Sign in with email for 3 free reports a month',blocked.json['error'])
+        self.assertEqual((blocked.json['signed_in_free_per_month'],blocked.json['reset_at']),(3,None))
+    def test_sample_used_before_sign_in_counts_as_one_of_three(self):
+        self.run_free(HEADERS)
+        h=self.sign_in()
+        self.assertEqual(self.usage(h),(2,3))
+        self.run_free(h);self.run_free(h)
+        blocked=ServiceTests.post(self,h)
+        self.assertEqual(blocked.status_code,402)
+        self.assertIn('3 free reports for this month',blocked.json['error'])
+        self.assertNotIn('Sign in',blocked.json['error'])
+        self.assertGreater(blocked.json['reset_at'],time.time())
+        with module._jobs_conn() as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM access WHERE tier='free'").fetchone()[0],3)
+    def test_new_month_restores_three(self):
+        h=self.sign_in()
+        for _ in range(3):self.run_free(h)
+        self.assertEqual(self.usage(h),(0,3))
+        self.age_access(32)
+        self.assertEqual(self.usage(h),(3,3))
+    def test_failed_report_is_returned(self):
+        h=self.sign_in()
+        self.run_free(h);self.run_free(h);self.run_free(h,'error')
+        self.assertEqual(self.usage(h),(1,3))
+    def test_network_match_does_not_use_up_a_signed_in_account(self):
+        self.run_free({'Authorization':'Bearer '+'b'*64})
+        self.assertEqual(self.usage(HEADERS),(0,1))
+        h=self.sign_in()
+        self.assertEqual(self.usage(h),(3,3))
+    def test_free_reports_are_used_before_paid_analyses(self):
+        h=self.sign_in()
+        with module._jobs_conn() as db:
+            who=db.execute('SELECT owner FROM email_accounts').fetchone()[0];db.execute('INSERT INTO payments VALUES(?,?,?,?)',('cs_test_free_first',who,1,time.time()))
+        for _ in range(3):self.run_free(h)
+        u=self.client.get('/api/usage',headers=h).json
+        self.assertEqual((u['free_remaining'],u['paid_credits'],u['paid_analyses']),(0,1,10))
+        self.run_free(h)
+        self.assertEqual(self.client.get('/api/usage',headers=h).json['paid_analyses'],9)
+    def test_setting_restores_single_sample(self):
+        with patch.dict(os.environ,{'ADSCAN_SIGNED_IN_FREE_PER_MONTH':'1'}):
+            h=self.sign_in()
+            self.run_free(h)
+            blocked=ServiceTests.post(self,h)
+            self.assertEqual(blocked.status_code,402)
+            self.assertNotIn('Sign in',blocked.json['error'])
+            self.assertEqual(blocked.json['signed_in_free_per_month'],0)
+    def test_daily_policy_is_unchanged(self):
+        with patch.dict(os.environ,{'ADSCAN_FREE_POLICY':'daily'}):
+            h=self.sign_in()
+            self.assertEqual(self.usage(h),(1,1))
