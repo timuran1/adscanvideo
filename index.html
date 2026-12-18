@@ -1869,15 +1869,26 @@ function message(text, kind = 'info') {
   if (text && kind === 'error' && !resultVisible) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 async function api(path, options = {}) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), options.body instanceof FormData ? 300000 : 25000);
-  try {
-    const response = await fetch(API + path, { ...options, signal: controller.signal,
-      headers: { Authorization: 'Bearer ' + ownerToken, ...options.headers } });
-    const data = await response.json().catch(() => ({ error: 'The server is temporarily unavailable. Please try again.' }));
-    if (!response.ok) { const error = new Error(data.error || 'Request failed. Please try again.'); error.code = data.code; error.status = response.status; throw error; }
-    return data;
-  } finally { clearTimeout(timer); }
+  // A read that never reached the server is safe to repeat, so a dropped connection
+  // is retried quietly. Anything that changes state is sent once.
+  const readOnly = !options.method || options.method === 'GET';
+  for (let attempt = 0; ; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), options.body instanceof FormData ? 300000 : 25000);
+    try {
+      const response = await fetch(API + path, { ...options, signal: controller.signal,
+        headers: { Authorization: 'Bearer ' + ownerToken, ...options.headers } });
+      const data = await response.json().catch(() => ({ error: 'The server is temporarily unavailable. Please try again.' }));
+      if (!response.ok) { const error = new Error(data.error || 'Request failed. Please try again.'); error.code = data.code; error.status = response.status; throw error; }
+      return data;
+    } catch (error) {
+      if (error.status) throw error;
+      if (readOnly && attempt < 2) { await new Promise(resolve => setTimeout(resolve, attempt ? 2000 : 700)); continue; }
+      // The browser's own wording ("Failed to fetch") says nothing useful to a visitor.
+      const failure = new Error(error.name === 'AbortError' ? 'This is taking too long. Check your connection and try again.' : 'Could not reach AdScanVideo. Check your connection and try again.');
+      failure.name = error.name; failure.network = true; throw failure;
+    } finally { clearTimeout(timer); }
+  }
 }
 // Free, monthly and paid analyses left, or null while that is unknown.
 // True when signing in with email would give this visitor more free reports.
@@ -2186,10 +2197,12 @@ function updateUI() {
     el.disabled = usageState === 'loading' || billingEnabled === false || (billingEnabled === true && offer !== 'single' && !bundleOffers.includes(offer));
     el.textContent = {single:'Buy 1 AI Credit · $3.99',pack3:'3 AI Credits · $9.99',pack5:'5 AI Credits · $14.99'}[offer];
   });
-  document.getElementById('billing-availability').textContent = usageState === 'error' ? 'Could not check availability. You can retry checkout; payment is validated securely before charging.' : '';
+  document.getElementById('billing-availability').textContent = '';
   document.getElementById('report-email-action').hidden = !reportEmailEnabled;
 }
 updateUI();
+// If the allowance could not be read, try again when the connection or the tab comes back.
+for (const [target, name] of [[window, 'online'], [document, 'visibilitychange']]) target.addEventListener(name, () => { if (usageState === 'error' && !document.hidden && !busy) refreshUsage(); });
 const stepProgress = { submitting: 5, uploading: 5, starting: 8, downloading: 22, transcribing: 40, extracting: 60, dedup: 75, analyzing: 90, done: 100 };
 const stageIndex = { submitting: 0, uploading: 0, starting: 0, downloading: 0, transcribing: 1, extracting: 2, dedup: 2, analyzing: 3 };
 const statusLabels = { submitting: 'Checking video link', uploading: 'Uploading your video', starting: 'Starting analysis', downloading: 'Downloading video', transcribing: 'Reading available audio', extracting: 'Preparing video', dedup: 'Selecting frames', analyzing: 'Generating your report' };
