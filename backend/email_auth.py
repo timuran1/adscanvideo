@@ -28,6 +28,11 @@ def install(app, connect, owner, ip_key):
         CREATE TABLE IF NOT EXISTS email_preferences (hash TEXT PRIMARY KEY, email TEXT NOT NULL, created REAL NOT NULL);
         CREATE TABLE IF NOT EXISTS email_consents (email TEXT PRIMARY KEY, opted_in INTEGER NOT NULL DEFAULT 0, confirmed_at REAL, updated REAL NOT NULL);
         ''')
+        columns = {row[1] for row in db.execute('PRAGMA table_info(email_login_links)')}
+        if 'code_hash' not in columns:
+            db.execute('ALTER TABLE email_login_links ADD COLUMN code_hash TEXT')
+        if 'code_attempts' not in columns:
+            db.execute('ALTER TABLE email_login_links ADD COLUMN code_attempts INTEGER NOT NULL DEFAULT 0')
         welcome_email.install_schema(db)
 
     def resolve_reference(db, who):
@@ -66,18 +71,21 @@ def install(app, connect, owner, ip_key):
         if not source:
             return jsonify(error='Reload the analyzer before signing in.'),401
         raw=secrets.token_urlsafe(32); now=time.time(); hashed=digest(raw)
+        # The same email carries a six-digit code for the browser that asked, so the
+        # visitor can finish on the page without opening the link.
+        code=f'{secrets.randbelow(10**6):06d}'
         with connect() as db:
             db.execute('BEGIN IMMEDIATE')
             recent = db.execute('SELECT COUNT(*) FROM email_login_links WHERE created>? AND (email=? OR ip=?)',(now-3600,email,ip_key())).fetchone()[0]
             short = db.execute('SELECT 1 FROM email_login_links WHERE created>? AND (email=? OR ip=?)',(now-60,email,ip_key())).fetchone()
             if recent>=5 or short:
                 return jsonify(error='Please wait before requesting another sign in email.'),429
-            db.execute('INSERT INTO email_login_links VALUES(?,?,?,?,?,?,NULL,?,?)',(hashed,email,source,ip_key(),now,now+900,'pending',int(consent)))
+            db.execute('INSERT INTO email_login_links(hash,email,source_owner,ip,created,expires,consumed,status,consent,code_hash) VALUES(?,?,?,?,?,?,NULL,?,?,?)',(hashed,email,source,ip_key(),now,now+900,'pending',int(consent),digest(hashed+':'+code)))
         link='https://adscanvideo.com/login/#'+raw
-        text='Sign in to AdScanVideo\n\n'+link+'\n\nThis link expires in 15 minutes and works once. Open it in the browser where you analyzed your video to keep that report in your account. If you did not request it, ignore this email.'
+        text='Your AdScanVideo sign in code: '+code+'\n\nEnter it on the page where you asked to sign in. Or open this link instead:\n'+link+'\n\nThe code and the link expire in 15 minutes and work once. Use the browser where you analyzed your video to keep that report in your account. If you did not request this, ignore this email.'
         if consent:
             text+='\n\nYou requested occasional AdScanVideo tips. Signing in confirms that preference. You can unsubscribe anytime from your email preferences.'
-        payload={'from':os.environ['RESEND_FROM'],'to':[email],'subject':'Your AdScanVideo sign in link','text':text,'html':'<p>Sign in to AdScanVideo</p><p><a href="'+escape(link,quote=True)+'">Sign in securely</a></p><p>'+escape(text.split('\n\n',2)[-1]).replace('\n','<br>')+'</p>'}
+        payload={'from':os.environ['RESEND_FROM'],'to':[email],'subject':code+' is your AdScanVideo sign in code','text':text,'html':'<p>Your AdScanVideo sign in code:</p><p style="font-size:28px;font-weight:700;letter-spacing:4px">'+code+'</p><p>Enter it on the page where you asked to sign in. Or <a href="'+escape(link,quote=True)+'">sign in with this link</a> instead.</p><p>'+escape(text.split('\n\n',2)[-1]).replace('\n','<br>')+'</p>'}
         try:
             sent=requests.post('https://api.resend.com/emails',headers={'Authorization':'Bearer '+os.environ['RESEND_API_KEY'],'Idempotency-Key':'login-'+hashed},json=payload,timeout=15)
             sent.raise_for_status()
@@ -87,7 +95,28 @@ def install(app, connect, owner, ip_key):
             with connect() as db:db.execute("UPDATE email_login_links SET status='failed' WHERE hash=?",(hashed,))
             return jsonify(error='Could not send the sign in email. Please wait a minute and try again.'),502
         with connect() as db:db.execute("UPDATE email_login_links SET status='accepted' WHERE hash=?",(hashed,))
-        return jsonify(message='Check your inbox for a sign in link. It expires in 15 minutes.'),202
+        return jsonify(message='We emailed you a 6-digit code. Enter it here. It expires in 15 minutes.',code_sign_in=True),202
+
+    def complete_login(db,link_hash,email,requested_source,consent,source,now):
+        # Runs inside the caller's write transaction once a link or code is proven.
+        session='as_'+secrets.token_urlsafe(32)
+        account=db.execute('SELECT owner FROM email_accounts WHERE email=?',(email,)).fetchone()
+        canonical=account[0] if account else digest(secrets.token_urlsafe(32))
+        if not account:
+            db.execute('INSERT INTO email_accounts VALUES(?,?,?,?)',(email,canonical,now,now))
+            welcome_email.enqueue(db,email,now)
+        # Only attach this browser's proven anonymous holdings. Never attach a
+        # different signed-in account or retain an old anonymous key as login.
+        migrated=False
+        if source and source==requested_source and source!=canonical and not db.execute('SELECT 1 FROM email_accounts WHERE owner=?',(source,)).fetchone():
+            for table in ('access','payments','checkouts','subscription_checkouts','subscriptions','subscription_periods','export_unlocks','report_emails','studio_assets','studio_jobs'):
+                db.execute('UPDATE '+table+' SET owner=? WHERE owner=?',(canonical,source))
+            db.execute('INSERT OR REPLACE INTO email_owner_aliases VALUES(?,?)',(source,canonical));migrated=True
+        db.execute('UPDATE email_login_links SET consumed=? WHERE hash=?',(now,link_hash))
+        db.execute('INSERT INTO email_sessions VALUES(?,?,?,?)',(digest(session),canonical,now,now+30*86400))
+        if consent:
+            db.execute('INSERT INTO email_consents VALUES(?,1,?,?) ON CONFLICT(email) DO UPDATE SET opted_in=1,confirmed_at=excluded.confirmed_at,updated=excluded.updated',(email,now,now))
+        return jsonify(owner_token=session,email=email,new_signup=not bool(account),reports_attached=migrated)
 
     @app.post('/api/auth/verify')
     def verify_email_login():
@@ -95,30 +124,42 @@ def install(app, connect, owner, ip_key):
         raw=body.get('token','') if isinstance(body,dict) else ''
         if not isinstance(raw,str) or not re.fullmatch(r'[A-Za-z0-9_-]{40,64}',raw):
             return jsonify(error='This sign in link is invalid or expired.'),400
-        source,_=owner(True);now=time.time(); session='as_'+secrets.token_urlsafe(32)
+        source,_=owner(True);now=time.time()
         with connect() as db:
             db.execute('BEGIN IMMEDIATE')
             row=db.execute("SELECT email,source_owner,consent FROM email_login_links WHERE hash=? AND expires>? AND consumed IS NULL AND status='accepted'",(digest(raw),now)).fetchone()
             if not row:
                 return jsonify(error='This sign in link is invalid or expired. Request a new link.'),400
             email,requested_source,consent=row
-            account=db.execute('SELECT owner FROM email_accounts WHERE email=?',(email,)).fetchone()
-            canonical=account[0] if account else digest(secrets.token_urlsafe(32))
-            if not account:
-                db.execute('INSERT INTO email_accounts VALUES(?,?,?,?)',(email,canonical,now,now))
-                welcome_email.enqueue(db,email,now)
-            # Only attach this browser's proven anonymous holdings. Never attach a
-            # different signed-in account or retain an old anonymous key as login.
-            migrated=False
-            if source and source==requested_source and source!=canonical and not db.execute('SELECT 1 FROM email_accounts WHERE owner=?',(source,)).fetchone():
-                for table in ('access','payments','checkouts','subscription_checkouts','subscriptions','subscription_periods','export_unlocks','report_emails','studio_assets','studio_jobs'):
-                    db.execute('UPDATE '+table+' SET owner=? WHERE owner=?',(canonical,source))
-                db.execute('INSERT OR REPLACE INTO email_owner_aliases VALUES(?,?)',(source,canonical));migrated=True
-            db.execute('UPDATE email_login_links SET consumed=? WHERE hash=?',(now,digest(raw)))
-            db.execute('INSERT INTO email_sessions VALUES(?,?,?,?)',(digest(session),canonical,now,now+30*86400))
-            if consent:
-                db.execute('INSERT INTO email_consents VALUES(?,1,?,?) ON CONFLICT(email) DO UPDATE SET opted_in=1,confirmed_at=excluded.confirmed_at,updated=excluded.updated',(email,now,now))
-        return jsonify(owner_token=session,email=email,new_signup=not bool(account),reports_attached=migrated)
+            return complete_login(db,digest(raw),email,requested_source,consent,source,now)
+
+    @app.post('/api/auth/code')
+    def verify_email_code():
+        body=request.get_json(silent=True) or {}
+        email=body.get('email','') if isinstance(body,dict) else ''
+        code=body.get('code','') if isinstance(body,dict) else ''
+        if not isinstance(email,str) or not isinstance(code,str) or len(email)>254 or not re.fullmatch(r'\d{6}',code.strip()):
+            return jsonify(error='Enter the 6-digit code from the email.'),400
+        email=email.strip().lower();code=code.strip()
+        source,_=owner(True);now=time.time()
+        if not source:
+            return jsonify(error='Reload the analyzer before signing in.'),401
+        with connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            # A code only works in the browser that asked for it, a few tries per
+            # email, and a wrong try is counted before anything else happens.
+            failed=db.execute('SELECT COALESCE(SUM(code_attempts),0) FROM email_login_links WHERE email=? AND created>?',(email,now-86400)).fetchone()[0]
+            row=db.execute("SELECT hash,source_owner,consent,code_hash,code_attempts FROM email_login_links WHERE email=? AND source_owner=? AND expires>? AND consumed IS NULL AND status='accepted' AND code_hash IS NOT NULL ORDER BY created DESC LIMIT 1",(email,source,now)).fetchone()
+            if not row:
+                return jsonify(error='This code has expired. Request a new one.'),400
+            link_hash,requested_source,consent,code_hash,attempts=row
+            if attempts>=5 or failed>=10:
+                return jsonify(error='Too many wrong codes. Request a new code, or use the link in the email.'),429
+            if not secrets.compare_digest(code_hash,digest(link_hash+':'+code)):
+                db.execute('UPDATE email_login_links SET code_attempts=code_attempts+1 WHERE hash=?',(link_hash,))
+                db.commit()
+                return jsonify(error='That code is not right. Check the latest email and try again.'),400
+            return complete_login(db,link_hash,email,requested_source,consent,source,now)
 
     @app.get('/api/auth/session')
     def session_status():

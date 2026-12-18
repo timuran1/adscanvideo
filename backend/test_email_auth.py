@@ -162,3 +162,57 @@ class SignedInFreeReportsTests(unittest.TestCase):
         with patch.dict(os.environ,{'ADSCAN_FREE_POLICY':'daily'}):
             h=self.sign_in()
             self.assertEqual(self.usage(h),(1,1))
+
+class EmailCodeTests(unittest.TestCase):
+    setUp=EmailAuthTests.setUp;clean=EmailAuthTests.clean;issue=EmailAuthTests.issue
+    def sent_code(self):
+        payload=self.sender.call_args.kwargs['json']
+        code=re.search(r'sign in code: (\d{6})',payload['text'])[1]
+        self.assertTrue(payload['subject'].startswith(code));self.assertIn(code,payload['html'])
+        return code
+    def enter(self,code,headers=HEADERS,email='buyer@example.com'):
+        return self.client.post('/api/auth/code',headers=headers,json={'email':email,'code':code})
+    def wrong(self,code):
+        return f'{(int(code)+1)%10**6:06d}'
+    def test_code_signs_in_and_attaches_this_browsers_report(self):
+        r=ServiceTests.post(self);jid=r.json['job_id'];module.jobs[jid].update(status='done',result='stored report')
+        self.issue();code=self.sent_code()
+        v=self.enter(code);self.assertEqual(v.status_code,200)
+        h={'Authorization':'Bearer '+v.json['owner_token']}
+        self.assertTrue(v.json['reports_attached']);self.assertTrue(v.json['new_signup'])
+        self.assertEqual(self.client.get('/api/result/'+jid,headers=h).status_code,200)
+        self.assertTrue(self.client.get('/api/usage',headers=h).json['authenticated'])
+    def test_code_and_link_are_one_single_use_sign_in(self):
+        token=self.issue();code=self.sent_code()
+        v=self.enter(code);self.assertEqual(v.status_code,200)
+        h={'Authorization':'Bearer '+v.json['owner_token']}
+        self.assertEqual(self.enter(code).status_code,401)  # the anonymous key is retired
+        self.assertEqual(self.enter(code,h).status_code,400)
+        self.assertEqual(self.client.post('/api/auth/verify',headers=h,json={'token':token}).status_code,400)
+    def test_code_only_works_in_the_browser_that_asked(self):
+        self.issue();code=self.sent_code()
+        self.assertEqual(self.enter(code,{'Authorization':'Bearer '+'b'*64}).status_code,400)
+        self.assertEqual(self.enter(code,email='other@example.com').status_code,400)
+        self.assertEqual(self.enter(code).status_code,200)
+    def test_wrong_codes_are_limited_then_the_link_still_works(self):
+        token=self.issue();code=self.sent_code()
+        for _ in range(5):self.assertEqual(self.enter(self.wrong(code)).status_code,400)
+        self.assertEqual(self.enter(code).status_code,429)
+        self.assertEqual(self.client.post('/api/auth/verify',headers=HEADERS,json={'token':token}).status_code,200)
+    def test_expired_code_and_bad_input_are_refused(self):
+        self.issue();code=self.sent_code()
+        for bad in ('12345','1234567','abcdef','',None,123456):self.assertEqual(self.enter(bad).status_code,400)
+        with module._jobs_conn() as db:db.execute('UPDATE email_login_links SET expires=0')
+        self.assertEqual(self.enter(code).status_code,400)
+        with module._jobs_conn() as db:
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM email_accounts').fetchone()[0],0)
+            self.assertNotIn(code,str(db.execute('SELECT * FROM email_login_links').fetchall()))
+    def test_daily_wrong_code_limit_across_requests(self):
+        self.issue();code=self.sent_code()
+        for _ in range(5):self.enter(self.wrong(code))
+        with module._jobs_conn() as db:db.execute('UPDATE email_login_links SET created=created-120')
+        self.issue();code=self.sent_code()
+        for _ in range(5):self.assertEqual(self.enter(self.wrong(code)).status_code,400)
+        with module._jobs_conn() as db:db.execute('UPDATE email_login_links SET created=created-120')
+        self.issue();code=self.sent_code()
+        self.assertEqual(self.enter(code).status_code,429)

@@ -1206,7 +1206,11 @@ nav {
 @media(max-width:640px) {#result {width:calc(100% - 28px);margin-left:14px;margin-right:14px}.result-card {padding:20px}.report-email-panel {grid-template-columns:1fr;gap:18px;padding:20px}.report-email-intro p {max-width:none}.report-email-row {flex-direction:column}.report-export-panel {padding:20px}.credit-modal {padding:32px 22px 24px}.credit-modal h3 {font-size:1.5rem}.credit-bundles {flex-direction:column}}
 @media(prefers-reduced-motion:reduce) {.report-primary,.credit-modal .plan-cta {transition:none}}
 
-#email-auth-form > label:first-child {display:block;font-size:.85rem;font-weight:600;margin:18px 0 8px}
+#email-auth-form > label:first-child,#email-code-form > label:first-child {display:block;font-size:.85rem;font-weight:600;margin:18px 0 8px}
+#email-code-input {width:100%;min-height:52px;border:1px solid #b0bed6;border-radius:8px;padding:12px;font:600 1.5rem var(--font);letter-spacing:.3em;text-align:center}
+#email-code-input::placeholder {color:#a4aec2;font-weight:400}
+#email-code-input:focus-visible {outline:3px solid #245edb;outline-offset:3px}
+#email-code-form .plan-cta {margin-top:18px}
 #email-auth-address {width:100%;min-height:48px;border:1px solid #b0bed6;border-radius:8px;padding:12px;font:inherit}
 #email-auth-address::placeholder {color:#59647a}
 #email-auth-form .plan-cta {margin-top:22px}
@@ -1557,7 +1561,7 @@ nav {
       <h3>Pay as you go</h3>
       <div class="price">$3.99<span>/AI Credit</span></div>
       <p style="font-size:.76rem;color:var(--ink-muted);margin:4px 0 0;">Tax is included where applicable. Local currency may vary at checkout.</p>
-      <p style="font-size:.76rem;color:var(--ink-muted);margin:4px 0 0;">Sign in with an email link to keep AI Credits on any device, or buy without signing in and they stay in this browser.</p>
+      <p style="font-size:.76rem;color:var(--ink-muted);margin:4px 0 0;">Sign in with an email code to keep AI Credits on any device, or buy without signing in and they stay in this browser.</p>
       <p style="font-size:.76rem;color:var(--ink-muted);margin:4px 0 0;">AI Credits also work in the <a href="#studio" style="color:inherit">AI studio</a> for swaps, new videos and images.</p>
       <ul>
         <li>Videos up to 10 minutes</li>
@@ -1653,13 +1657,20 @@ nav {
   <div class="credit-modal" role="dialog" aria-modal="true" aria-labelledby="email-auth-title" aria-describedby="email-auth-intro">
     <button type="button" class="modal-close" aria-label="Close email sign in" onclick="closeEmailLogin()">×</button>
     <h3 id="email-auth-title">Keep your report</h3>
-    <p id="email-auth-intro">Sign in with a link sent to your email. Your full report stays free to read here.</p>
+    <p id="email-auth-intro">Sign in with a code sent to your email. Your full report stays free to read here.</p>
     <form id="email-auth-form">
       <label for="email-auth-address">Email address</label>
       <input id="email-auth-address" type="email" maxlength="254" autocomplete="email" placeholder="you@company.com" required>
       <label class="report-consent"><input id="email-auth-consent" type="checkbox"><span>Send me occasional AdScanVideo tips (optional)</span></label>
-      <p class="report-fineprint">Confirm your choice through the sign in link. Unsubscribe anytime in email preferences. Leaving this unchecked still allows requested sign in and report emails.</p>
-      <button class="plan-cta primary" id="email-auth-send" type="submit">Email my sign in link</button>
+      <p class="report-fineprint">Signing in confirms your choice. Unsubscribe anytime in email preferences. Leaving this unchecked still allows requested sign in and report emails.</p>
+      <button class="plan-cta primary" id="email-auth-send" type="submit">Email me a sign in code</button>
+    </form>
+    <form id="email-code-form" hidden>
+      <label for="email-code-input">6-digit code</label>
+      <input id="email-code-input" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="123456" required>
+      <p class="report-fineprint">It can take a minute to arrive. Check spam or promotions if you do not see it. The link in the same email also works.</p>
+      <button class="plan-cta primary" id="email-code-send" type="submit">Sign in</button>
+      <button type="button" class="credit-read-free" id="email-code-restart" onclick="showEmailStep()">Use a different email or send a new code</button>
     </form>
     <p id="email-auth-notice" class="auth-notice" role="status" aria-live="polite"></p>
     <button type="button" id="email-auth-continue" class="plan-cta primary" onclick="continueSignedInAction()" hidden>Continue to checkout</button>
@@ -1842,7 +1853,7 @@ function addUploadTroubleshootingLink() {
   notice.append(link);
 }
 let accountSignedIn = false, accountEmail = '', emailAuthEnabled = false, canExportReport = false, reportWatermarked = true;
-let authIntent = 'account', authPreviousFocus = null, authPreviousOverflow = '';
+let authEmail = '', authIntent = 'account', authPreviousFocus = null, authPreviousOverflow = '';
 let ownerToken = storage.get('adsv_owner');
 if (!ownerToken) {
   ownerToken = Array.from(crypto.getRandomValues(new Uint8Array(32)), b => b.toString(16).padStart(2, '0')).join('');
@@ -1992,8 +2003,8 @@ function openEmailLogin(intent='account') {
   if (checkout) storage.set('adsv_pending_checkout',JSON.stringify({kind:intent,offer:checkoutOffer}));
   else storage.remove('adsv_pending_checkout');
   document.getElementById('email-auth-title').textContent = intent === 'free' ? 'Get ' + signInFree + ' free reports a month' : intent === 'credit' && !accountSignedIn ? 'Sign in, or go straight to checkout' : checkout ? 'Sign in before checkout' : signInOffersFree() ? 'Get ' + signInFree + ' free reports a month' : 'Keep your report and credits';
-  document.getElementById('email-auth-intro').textContent = intent === 'free' ? 'Sign in with a link sent to your email. No password. A report you already made this month counts as one of the ' + signInFree + '. After you sign in, choose your video again.' : intent === 'credit' ? 'Sign in to keep your credits on any device. Or continue without signing in: Stripe asks for your email, and the credit stays in this browser.' : checkout ? 'Use your email to keep your purchase across devices. No password or access key to save.' : signInOffersFree() ? 'Sign in for ' + signInFree + ' free reports a month, free watermarked downloads and access across devices. Your report stays free to read here.' : 'Sign in to download a free watermarked report and keep access across devices. Your report stays free to read here.';
-  document.getElementById('email-auth-form').hidden = accountSignedIn;
+  document.getElementById('email-auth-intro').textContent = intent === 'free' ? 'Sign in with a code sent to your email. No password. A report you already made this month counts as one of the ' + signInFree + '.' : intent === 'credit' ? 'Sign in to keep your credits on any device. Or continue without signing in: Stripe asks for your email, and the credit stays in this browser.' : checkout ? 'Use your email to keep your purchase across devices. No password or access key to save.' : signInOffersFree() ? 'Sign in for ' + signInFree + ' free reports a month, free watermarked downloads and access across devices. Your report stays free to read here.' : 'Sign in to download a free watermarked report and keep access across devices. Your report stays free to read here.';
+  document.getElementById('email-auth-form').hidden = accountSignedIn; document.getElementById('email-code-form').hidden = true; document.getElementById('email-code-input').value = '';
   document.getElementById('email-auth-continue').hidden = !accountSignedIn || !checkout;
   document.getElementById('email-auth-notice').textContent = accountSignedIn ? 'Email verified. Continue when you are ready.' : '';
   document.getElementById('email-auth-dismiss').textContent = intent === 'free' ? 'Buy 10 analyses for $3.99 instead' : intent === 'credit' && !accountSignedIn ? 'Continue to checkout without signing in' : reportJobId ? 'Keep reading my report' : 'Continue without signing in';
@@ -2031,9 +2042,40 @@ document.getElementById('email-auth-form').addEventListener('submit',async event
   button.disabled=true;button.textContent='Sending…';
   try {
     const data=await api('/auth/email',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:document.getElementById('email-auth-address').value.trim(),marketing_opt_in:document.getElementById('email-auth-consent').checked})});
-    notice.textContent=data.message; track('email_login_requested',{intent:authIntent});
+    track('email_login_requested',{intent:authIntent});
+    if (data.code_sign_in) {
+      authEmail=document.getElementById('email-auth-address').value.trim();
+      document.getElementById('email-auth-form').hidden=true; document.getElementById('email-code-form').hidden=false;
+      notice.textContent='We emailed a 6-digit code to '+authEmail+'. Enter it here to finish.';
+      document.getElementById('email-code-input').focus();
+    } else notice.textContent=data.message;
   } catch(error) { notice.textContent=error.message; }
-  finally { button.disabled=false;button.textContent='Email my sign in link'; }
+  finally { button.disabled=false;button.textContent='Email me a sign in code'; }
+});
+function showEmailStep() {
+  document.getElementById('email-code-form').hidden=true; document.getElementById('email-auth-form').hidden=false;
+  document.getElementById('email-code-input').value=''; document.getElementById('email-auth-notice').textContent='';
+  document.getElementById('email-auth-address').focus();
+}
+document.getElementById('email-code-input').addEventListener('input',event => { event.target.value=event.target.value.replace(/\D/g,'').slice(0,6); });
+document.getElementById('email-code-form').addEventListener('submit',async event => {
+  event.preventDefault(); const button=document.getElementById('email-code-send'),notice=document.getElementById('email-auth-notice');
+  const code=document.getElementById('email-code-input').value.trim();
+  if(!/^\d{6}$/.test(code)){notice.textContent='Enter the 6-digit code from the email.';return;}
+  button.disabled=true;button.textContent='Signing in…';
+  try {
+    const data=await api('/auth/code',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:authEmail,code})});
+    ownerToken=data.owner_token; storage.set('adsv_owner',ownerToken);
+    track('email_code_verified',{intent:authIntent}); if(data.new_signup) track('email_signup_verified');
+    await refreshUsage();
+    const intent=authIntent;
+    if(intent==='credit'||intent==='monthly'){ continueSignedInAction(); return; }
+    closeEmailLogin();
+    // Reload the report on screen so its downloads reflect the signed-in account.
+    if(reportJobId && /^[a-f0-9]{32}$/.test(reportJobId) && !busy) await pollJob(reportJobId);
+    message(freeCount>0 && freeLimit>1 ? 'Signed in. You have '+freeCount+' of '+freeLimit+' free reports left this month.'+(intent==='free'?' Press Analyze to continue.':'') : 'Signed in as '+accountEmail+'.','success');
+  } catch(error) { if(error.status===429) showEmailStep(); notice.textContent=error.message; }
+  finally { button.disabled=false;button.textContent='Sign in'; }
 });
 document.addEventListener('keydown',event => {
   const overlay=document.getElementById('email-auth-overlay');if(overlay.classList.contains('hidden'))return;
